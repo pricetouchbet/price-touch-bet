@@ -5,12 +5,14 @@ const { findTouch } = require("../lib/findTouch");
 
 async function main() {
   const bet = await ethers.getContractAt("PriceTouchBet", process.env.BET);
+  if ((await bet.state()) !== 1n) return console.log("Bet is not Active (both sides must fund first).");
   const res = await findTouch({
     ethers,
     feedAddress: await bet.feed(),
     direction: await bet.direction(),
     threshold: await bet.threshold(),
-    betStart: await bet.betStart(),
+    // Only rounds after BOTH sides funded count: max(betStart, activatedAt).
+    betStart: await bet.windowStart(),
     betEnd: await bet.betEnd(),
     log: console.log,
   });

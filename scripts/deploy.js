@@ -10,6 +10,7 @@ async function main() {
 
   const now = Math.floor(Date.now() / 1000);
   if (params.fundingDeadline <= now) throw new Error("fundingDeadline is in the past");
+  if (params.fundingDeadline >= params.betEnd) throw new Error("fundingDeadline must be before betEnd");
 
   console.log(`Config      : ${file}`);
   console.log(`Network     : ${hre.network.name}`);

@@ -16,7 +16,7 @@ for (const [name, env] of Object.entries({
 }
 
 module.exports = {
-  solidity: { version: "0.8.24", settings: { optimizer: { enabled: true, runs: 200 } } },
+  solidity: { version: "0.8.24", settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: "paris" } },
   networks,
   etherscan: { apiKey: process.env.ETHERSCAN_API_KEY || "" },
 };

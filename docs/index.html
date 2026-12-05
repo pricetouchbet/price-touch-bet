@@ -4,8 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fiyat Dokunuş İddiası</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src *; object-src 'none'; base-uri 'none'; form-action 'none'">
 <style>
 /* VOICE: sakin, resmi, "noter yerine kod" — sözleşme kağıdı gibi
    IDEA: tek sayfalık sözleşme + mühür; iki taraf, bir şart, bir tarih
@@ -102,7 +101,7 @@ aside{align-self:start}
       <div class="f"><label for="betEnd">Son tarih</label><input id="betEnd" type="datetime-local" value="2028-01-02T23:59"></div>
     </div>
     <div class="row2">
-      <div class="f"><label for="betStart">Başlangıç</label><input id="betStart" type="datetime-local"></div>
+      <div class="f"><label for="betStart">Başlangıç</label><input id="betStart" type="datetime-local"><span class="hint">İki taraf da yatırmadan önceki fiyatlar hiçbir zaman sayılmaz.</span></div>
       <div class="f"><label for="fundingDeadline">Para yatırma son anı</label><input id="fundingDeadline" type="datetime-local"></div>
     </div>
     <h2 style="margin-top:8px">Taraflar</h2>
@@ -144,12 +143,17 @@ aside{align-self:start}
 .tips label{display:flex;gap:6px;align-items:center;min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
 .tips input[type=radio]{width:auto;min-height:0}
 #log{margin-top:14px;font-size:13px;white-space:pre-wrap}
+.checks{display:grid;gap:6px;margin-bottom:16px}
+.check{padding:8px 12px;border-radius:8px;border:1px solid var(--line);font-size:14px}
+.check.ok{border-color:var(--ok);color:var(--ok)}.check.bad{border-color:var(--seal);color:var(--seal);font-weight:600}
+.ack{display:flex;gap:8px;align-items:flex-start;font-size:14px}.ack input{width:auto;min-height:0;margin-top:4px}
 </style>
 <section id="paneOpen" class="grid" hidden>
   <div class="card">
     <div class="f"><label for="betAddr">İddia kontratının adresi</label>
       <div style="display:flex;gap:8px"><input id="betAddr" class="mono" placeholder="0x…"><button id="loadBtn" class="btn">Aç</button></div></div>
     <div id="betView" hidden>
+      <div id="checks" class="checks"></div>
       <p id="betSentence" class="sentence"></p>
       <div class="meter">
         <div class="mute" style="font-size:14px">Şu anki fiyat</div>
@@ -213,6 +217,22 @@ const isAddr = (a) => E.isAddress(a || "");
 const el = (tag, props = {}, kids = []) => { const n = document.createElement(tag); Object.assign(n, props); kids.forEach((k) => n.append(k)); return n; };
 const log = (msg) => { $("log").textContent = msg; };
 const errMsg = (e) => e?.revert?.name || e?.shortMessage || e?.reason || e?.message || String(e);
+const utc = (v) => v ? new Date(v).toISOString().slice(0, 16).replace("T", " ") + " UTC" : "?";
+const isKnown = (map, a) => Object.values(map || {}).some((v) => v.toLowerCase() === String(a).toLowerCase());
+
+// Zincirdeki kod, bu sayfadaki derlenmiş PriceTouchBet ile aynı mı? (immutable alanlar maskelenir)
+function maskImmutables(hex) {
+  const b = E.getBytes(hex).slice();
+  for (const refs of Object.values(PTB.immutableReferences || {}))
+    for (const { start, length } of refs) b.fill(0, start, start + length);
+  return E.hexlify(b);
+}
+async function verifyCode(addr) {
+  if (!PTB.deployedBytecode) return false;
+  const code = await provider.getCode(addr);
+  if (code.length !== PTB.deployedBytecode.length) return false;
+  return maskImmutables(code) === maskImmutables(PTB.deployedBytecode);
+}
 
 // ---------------------------------------------------------------- tabs
 function showTab(which) {
@@ -271,8 +291,13 @@ async function checkFeed() {
     const f = new E.Contract(a, FEED_ABI, provider);
     const [desc, dec, lr] = await Promise.all([f.description(), f.decimals(), f.latestRoundData()]);
     feedMeta = { desc, dec: Number(dec), price: lr[1] };
-    $("feedInfo").textContent = `✓ ${desc} · şu an ${fmtUsd(lr[1], dec)} · ${dec} ondalık`;
-    $("feedInfo").className = "hint ok";
+    if (isKnown(net.feeds, a)) {
+      $("feedInfo").textContent = `✓ ${desc} · şu an ${fmtUsd(lr[1], dec)} · ${dec} ondalık`;
+      $("feedInfo").className = "hint ok";
+    } else {
+      $("feedInfo").textContent = `⚠ Hazır listede olmayan akış ("${desc}" adı akışın kendisinden okunur, sahte olabilir). Adresi data.chain.link üzerinden doğrula. · şu an ${fmtUsd(lr[1], dec)}`;
+      $("feedInfo").className = "hint bad";
+    }
   } catch { $("feedInfo").textContent = "Bu adres bir Chainlink fiyat akışı gibi görünmüyor."; $("feedInfo").className = "hint bad"; }
   update();
 }
@@ -284,8 +309,9 @@ async function checkToken() {
     const t = new E.Contract(a, ERC20_ABI, provider);
     const [sym, dec, bal] = await Promise.all([t.symbol().catch(() => "token"), t.decimals(), t.balanceOf(me)]);
     tokenMeta = { sym, dec: Number(dec) };
-    $("tokenInfo").textContent = `✓ ${sym} · bakiyen ${E.formatUnits(bal, dec)}`;
-    $("tokenInfo").className = "hint ok";
+    const known = isKnown(net.tokens, a);
+    $("tokenInfo").textContent = (known ? `✓ ${sym}` : `⚠ Hazır listede olmayan token ("${sym}" adı sahte olabilir)`) + ` · bakiyen ${E.formatUnits(bal, dec)}`;
+    $("tokenInfo").className = "hint " + (known ? "ok" : "bad");
   } catch { $("tokenInfo").textContent = "ERC-20 okunamadı."; $("tokenInfo").className = "hint bad"; }
   update();
 }
@@ -316,7 +342,7 @@ function update() {
     el("span", { className: "mono", textContent: short(f.a) || "A" }), ` havuzu (${(Number(f.sa) || 0) + (Number(f.sb) || 0)} ${sym}) alır; olmazsa `,
     el("span", { className: "mono", textContent: short(f.b) || "B" }), " alır.");
   if (!termsTouched) {
-    $("terms").value = `${asset} Chainlink akışı ${f.start || "?"} ile ${f.end || "?"} (yerel saat) arasında ${op} ${f.thr} değerini yayınlarsa "görür" tarafı kazanır. Borsalardaki anlık iğneler sayılmaz.`;
+    $("terms").value = `${asset} Chainlink akışı, iki taraf da yatırdıktan sonra ve ${utc(f.start)} ile ${utc(f.end)} arasında ${op} ${f.thr} değerini yayınlarsa "görür" tarafı kazanır. Sadece akışın yayınladığı değerler sayılır; borsalardaki anlık iğneler sayılmaz. Akışın kendi hatası/alt-üst sınırı da dahil, yayınlanan değer kesindir.`;
   }
   const problems = [];
   if (!provider) problems.push("Cüzdanı bağla");
@@ -328,7 +354,7 @@ function update() {
   if (f.tip && !isAddr(f.tip)) problems.push("Bahşiş adresi geçersiz");
   const t0 = unix(f.start), t1 = unix(f.end), tf = unix(f.fund);
   if (!(t0 < t1)) problems.push("Son tarih başlangıçtan sonra olmalı");
-  if (!(tf <= t1) || tf <= Date.now() / 1000) problems.push("Para yatırma son anı ileride ve son tarihten önce olmalı");
+  if (!(tf < t1) || tf <= Date.now() / 1000 + 300) problems.push("Para yatırma son anı ileride ve son tarihten önce olmalı");
   $("createMsg").textContent = problems.join(" · ");
   $("createMsg").className = "hint" + (problems.length ? " bad" : " ok");
   $("deployBtn").disabled = problems.length > 0;
@@ -372,11 +398,24 @@ async function loadBet() {
   if (!bet || bet.target.toLowerCase() !== a.toLowerCase()) foundRound = null;
   bet = new E.Contract(a, PTB.abi, signer);
   try {
+    const codeOk = await verifyCode(a);
+    if (!codeOk) {
+      betData = null;
+      $("betView").hidden = false;
+      $("checks").replaceChildren(el("div", { className: "check bad", textContent: "✗ Bu adresteki kod, bu sayfadaki PriceTouchBet kontratıyla aynı DEĞİL. Para yatırma ya da onay verme. (Farklı/eski bir sürümle kurulmuş olabilir ya da sahte bir kontrat olabilir.)" }));
+      $("betSentence").textContent = ""; $("kv").replaceChildren(); $("betTerms").textContent = "";
+      $("actions").replaceChildren(el("p", { className: "mute", textContent: "Doğrulanamayan kontratta işlem yapılmaz." }));
+      log("");
+      return;
+    }
     const keys = ["token", "feed", "direction", "threshold", "touchSide", "noTouchSide", "touchStake", "noTouchStake",
-      "fundingDeadline", "betStart", "betEnd", "tipRecipient", "terms", "state", "winner", "claimed"];
+      "fundingDeadline", "betStart", "betEnd", "tipRecipient", "terms", "state", "winner", "claimed", "activatedAt", "windowStart"];
     const vals = await Promise.all(keys.map((k) => bet[k]()));
     const d = Object.fromEntries(keys.map((k, i) => [k, vals[i]]));
-    [d.fundedA, d.fundedB, d.cancelA, d.cancelB] = await Promise.all([bet.funded(d.touchSide), bet.funded(d.noTouchSide), bet.cancelVote(d.touchSide), bet.cancelVote(d.noTouchSide)]);
+    [d.fundedA, d.fundedB, d.cancelA, d.cancelB, d.wdA, d.wdB] = await Promise.all([bet.funded(d.touchSide), bet.funded(d.noTouchSide),
+      bet.cancelVote(d.touchSide), bet.cancelVote(d.noTouchSide), bet.cancelWithdrawn(d.touchSide), bet.cancelWithdrawn(d.noTouchSide)]);
+    d.feedKnown = isKnown(net.feeds, d.feed);
+    d.tokenKnown = isKnown(net.tokens, d.token);
     const feed = new E.Contract(d.feed, FEED_ABI, provider);
     const tok = new E.Contract(d.token, ERC20_ABI, provider);
     const [fdesc, fdec, lr, tsym, tdec, block] = await Promise.all([feed.description(), feed.decimals(), feed.latestRoundData(), tok.symbol().catch(() => "token"), tok.decimals(), provider.getBlock("latest")]);
@@ -391,6 +430,14 @@ async function loadBet() {
 function renderBet() {
   const d = betData;
   $("betView").hidden = false;
+  const chk = (ok, okText, badText) => el("div", { className: "check " + (ok ? "ok" : "bad"), textContent: ok ? "✓ " + okText : "⚠ " + badText });
+  const exp = net.exp ? (a) => net.exp + "/address/" + a : (a) => a;
+  $("checks").replaceChildren(
+    chk(true, "Kontrat kodu bu sayfadaki PriceTouchBet ile birebir aynı.", ""),
+    chk(d.feedKnown, `Fiyat akışı hazır listede: ${d.fdesc} (${short(d.feed)})`,
+      `Fiyat akışı hazır listede YOK: ${d.feed}. "${d.fdesc}" adı akışın kendisinden okunur ve sahte olabilir. data.chain.link'te doğrulamadan para yatırma. ${exp(d.feed)}`),
+    chk(d.tokenKnown, `Token hazır listede: ${d.tsym} (${short(d.token)})`,
+      `Token hazır listede YOK: ${d.token}. Adresi kendin doğrula. ${exp(d.token)}`));
   const op = Number(d.direction) === 0 ? "≤" : "≥";
   const s = $("betSentence"); s.replaceChildren(
     `${d.fdesc}, ${fmtDate(d.betStart)} – ${fmtDate(d.betEnd)} arasında `, el("b", { textContent: `${op} ${fmtUsd(d.threshold, d.fdec)}` }),
@@ -412,6 +459,7 @@ function renderBet() {
     ["Havuz", `${E.formatUnits(pot, d.tdec)} ${d.tsym}`],
     ["Yatırma son anı", fmtDate(d.fundingDeadline)],
     ["Süre", `${fmtDate(d.betStart)} → ${fmtDate(d.betEnd)}`],
+    ["Sayılma başlangıcı", d.windowStart > 0n ? fmtDate(d.windowStart) + " (iki taraf da yatırdıktan sonra)" : "İki taraf da yatırınca başlar"],
     ["Kanıt ek süresi", "→ " + fmtDate(Number(d.betEnd) + GRACE)],
     ["Bahşiş adresi", d.tipRecipient === ZERO ? "yok (kapalı)" : short(d.tipRecipient)],
   ];
@@ -448,14 +496,23 @@ function renderActions() {
   if (state === 0) {
     const myFunded = isA ? d.fundedA : d.fundedB;
     if ((isA || isB) && !myFunded && t <= Number(d.fundingDeadline)) {
-      add(actionBtn("Payımı yatır", async () => {
+      const needAck = !d.feedKnown || !d.tokenKnown;
+      const fundBtn = actionBtn("Payımı yatır", async () => {
         const amt = isA ? d.touchStake : d.noTouchStake;
         const tok = new E.Contract(d.token, ERC20_ABI, signer);
         if ((await tok.allowance(me, bet.target)) < amt) await sendTx("Onay (approve)", tok.approve(bet.target, amt));
         await sendTx("Yatırma", bet.fund());
-      }, "btn seal"));
+      }, "btn seal");
+      if (needAck) {
+        const cb = el("input", { type: "checkbox" });
+        fundBtn.disabled = true;
+        cb.onchange = () => { fundBtn.disabled = !cb.checked; };
+        add(el("label", { className: "ack" }, [cb, "Hazır listede olmayan akış/token adreslerini kendim doğruladım."]));
+      }
+      add(fundBtn);
+      add(el("p", { className: "hint", textContent: "Karşı taraf yatırana kadar paranı istediğin an geri çekebilirsin." }));
     }
-    if ((isA || isB) && myFunded && t > Number(d.fundingDeadline)) add(actionBtn("Paramı geri al", () => sendTx("İade", bet.refund()), "btn ghost"));
+    if ((isA || isB) && myFunded) add(actionBtn("Paramı geri çek", () => sendTx("İade", bet.refund()), "btn ghost"));
     if (!isA && !isB) add(el("p", { className: "mute", textContent: "Bu cüzdan iddianın tarafı değil; sadece izleyebilir." }));
   }
 
@@ -482,10 +539,26 @@ function renderActions() {
       opts.forEach(([v, l], i) => tipBox.append(el("label", {}, [el("input", { type: "radio", name: "tip", value: v, checked: i === 0 }), l])));
       add(el("p", { className: "hint", textContent: "Bahşiş tamamen isteğe bağlı." }));
       add(tipBox);
-      add(actionBtn("Havuzu çek", () => sendTx("Çekme", bet.claim(BigInt(document.querySelector("input[name=tip]:checked").value))), "btn seal"));
+      const toIn = el("input", { className: "mono", placeholder: "Alıcı adres (boş = kendi adresin)" });
+      add(toIn);
+      add(actionBtn("Havuzu çek", async () => {
+        const tip = BigInt(document.querySelector("input[name=tip]:checked").value);
+        const to = toIn.value.trim();
+        if (to && !isAddr(to)) throw new Error("Alıcı adres geçersiz");
+        await sendTx("Çekme", to ? bet.claimTo(E.getAddress(to), tip) : bet.claim(tip));
+      }, "btn seal"));
     } else add(el("p", { className: "mute", textContent: "Kazanan: " + d.winner + ". Havuzu sadece kazanan çekebilir." }));
   }
-  if (state === 3) add(el("p", { className: "mute", textContent: "İddia iptal edildi; paralar iade edildi." }));
+  if (state === 3) {
+    const mutual = d.cancelA && d.cancelB;
+    if (!mutual) add(el("p", { className: "mute", textContent: "İddia aktifleşmeden kapandı; yatırılan paralar iade edildi." }));
+    else {
+      add(el("p", { className: "mute", textContent: "Karşılıklı iptal edildi. Her taraf kendi payını çeker." }));
+      const done = isA ? d.wdA : d.wdB;
+      if ((isA || isB) && !done) add(actionBtn("Payımı çek", () => sendTx("İade", bet.withdrawCancelled(me)), "btn seal"));
+      if ((isA || isB) && done) add(el("p", { className: "mute", textContent: "Payını çektin." }));
+    }
+  }
 }
 
 // Chainlink proxy geçmişini geriye doğru tarar.
@@ -504,7 +577,7 @@ async function scanTouch() {
       let reachedStart = false;
       for (const r of rows) {
         if (!r || r[3] === 0n) continue;
-        if (r[3] < d.betStart) { reachedStart = true; continue; }
+        if (r[3] < d.windowStart) { reachedStart = true; continue; }
         if (r[3] > d.betEnd) continue;
         if (r[1] > 0n && crosses(r[1])) { foundRound = { roundId: r[0], answer: r[1], updatedAt: r[3] }; log("Dokunuş bulundu."); return; }
       }

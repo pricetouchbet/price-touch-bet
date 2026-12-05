@@ -1,0 +1,22 @@
+{
+  "name": "price-touch-bet",
+  "version": "0.1.0",
+  "description": "Two-party, owner-less price-touch bet escrow settled by Chainlink feeds",
+  "scripts": {
+    "test": "hardhat test",
+    "compile": "hardhat compile",
+    "build:ui": "hardhat compile && node scripts/build-ui.js",
+    "ui": "npx --yes http-server docs -p 8080 -c-1",
+    "deploy": "hardhat run scripts/deploy.js",
+    "fund": "hardhat run scripts/fund.js",
+    "find-touch": "hardhat run scripts/find-touch.js",
+    "settle": "hardhat run scripts/settle.js",
+    "claim": "hardhat run scripts/claim.js"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^6.1.2",
+    "dotenv": "^18.0.10",
+    "hardhat": "^2.30.0"
+  }
+}

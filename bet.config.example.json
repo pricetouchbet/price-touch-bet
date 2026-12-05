@@ -1,0 +1,17 @@
+{
+  "_comment": "Example: 'ETH will touch $881 before 2 Jan 2028'. Copy to bet.config.json and fill in the two party addresses. Always double-check the feed on https://data.chain.link before using real funds.",
+  "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  "feed": "0x71041dddad3595F9CEd3DcCFBe3D1F4b0a16Bb70",
+  "expectedFeedDescription": "ETH / USD",
+  "direction": "below",
+  "threshold": "881",
+  "touchSide": "0x0000000000000000000000000000000000000001",
+  "noTouchSide": "0x0000000000000000000000000000000000000002",
+  "touchStake": "1000",
+  "noTouchStake": "1000",
+  "fundingDeadline": "2026-12-12T23:59:59Z",
+  "betStart": "2026-12-05T00:00:00Z",
+  "betEnd": "2028-01-02T23:59:59Z",
+  "tipRecipient": "",
+  "terms": "ETH/USD Chainlink feed publishes a value <= $881 between 2026-12-05 and 2028-01-02 (UTC). Exchange wicks do not count."
+}

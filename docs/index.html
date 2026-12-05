@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiyat Dokunuş İddiası</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sakin, resmi, "noter yerine kod" — sözleşme kağıdı gibi
+   IDEA: tek sayfalık sözleşme + mühür; iki taraf, bir şart, bir tarih
+   PICTURE: canlı fiyat ile eşik arasındaki mesafe çizgisi (iddianın kalbi)
+   COLOUR/TYPE: kağıt beyazı, mürekkep, tek vurgu mühür kırmızısı; IBM Plex Sans + Mono
+   LAYOUT: üstte bağlantı şeridi, iki sekme: kur / aç; dar ekranda tek sütun */
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#121417);--card:light-dark(#fff,#1a1d21);--ink:light-dark(#14171a,#eceae4);--mute:light-dark(#5d646b,#9aa2aa);--line:light-dark(#e3e0d8,#2b3036);--seal:light-dark(#b3122e,#ff6b7f);--ok:light-dark(#1f6b45,#6fd3a0);--warn:light-dark(#8a5a00,#ffc66b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:14px;overflow-wrap:anywhere}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,16px)}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:21px;margin:0 0 14px}
+.mute{color:var(--mute)}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+input,select,textarea{width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+textarea{min-height:88px;resize:vertical}
+:focus-visible{outline:3px solid var(--seal);outline-offset:2px}
+.btn{min-height:44px;padding:9px 18px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn.seal{background:var(--seal);border-color:var(--seal);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{border-bottom:1px solid var(--line);background:var(--card)}
+.top .wrap{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding-block:14px}
+.brand{display:flex;gap:12px;align-items:center}
+.stamp{width:44px;height:44px;flex:none}
+.chip{display:inline-flex;gap:8px;align-items:center;padding:6px 12px;border:1px solid var(--line);border-radius:99px;font-size:14px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mute)}.dot.on{background:var(--ok)}
+</style>
+<header class="top"><div class="wrap">
+  <div class="brand">
+    <svg class="stamp" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20" fill="none" stroke="var(--seal)" stroke-width="2.5"/><circle cx="22" cy="22" r="15" fill="none" stroke="var(--seal)" stroke-width="1" stroke-dasharray="2 2"/><path d="M13 27l6-8 5 5 7-10" fill="none" stroke="var(--seal)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 30h22" stroke="var(--seal)" stroke-width="1.5"/></svg>
+    <div><strong>Fiyat Dokunuş İddiası</strong><div class="mute" style="font-size:14px">İki kişi, bir şart, bir tarih. Noter yerine kod.</div></div>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+    <span class="chip"><span id="netDot" class="dot"></span><span id="netName">Bağlı değil</span></span>
+    <button id="connectBtn" class="btn">Cüzdanı bağla</button>
+  </div>
+</div></header>
+
+<style>
+.hero{padding-block:clamp(24px,4vw,48px) 12px}
+.hero p{max-width:68ch;margin:10px 0 0}
+.tabs{display:flex;gap:6px;margin-top:22px;border-bottom:1px solid var(--line)}
+.tab{min-height:44px;padding:8px 16px;border:0;border-bottom:3px solid transparent;background:none;cursor:pointer;font-weight:600;color:var(--mute)}
+.tab[aria-selected=true]{color:var(--ink);border-color:var(--seal)}
+.note{margin-top:14px;padding:10px 14px;border-left:3px solid var(--warn);background:var(--card);font-size:14px}
+</style>
+<section class="wrap hero">
+  <h1>Kendi iki kişilik iddianı kendi cüzdanından kur</h1>
+  <p class="mute">Sonucu Chainlink fiyat akışı belirler. Kontratın sahibi, komisyonu veya merkezi kaydı yok. Kazanan isterse küçük bir bahşiş bırakır (önerilen %0,1).</p>
+  <div class="note">Geçici arayüz, denetlenmemiş kod. Önce testnet'te dene. Bulunduğun ülkedeki bahis mevzuatından sen sorumlusun.</div>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tabCreate" aria-selected="true">Yeni iddia kur</button>
+    <button class="tab" role="tab" id="tabOpen" aria-selected="false">İddiayı aç</button>
+  </div>
+</section>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:24px;padding-block:24px 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,2.5vw,26px)}
+.f{display:grid;gap:6px;margin-bottom:16px}.f label{font-weight:600;font-size:15px}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.seg{display:flex;gap:8px;flex-wrap:wrap}.seg label{flex:1;display:flex;gap:8px;align-items:center;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-weight:500}
+.seg input{width:auto;min-height:0}
+.hint{font-size:13px;color:var(--mute)}.hint.ok{color:var(--ok)}.hint.bad{color:var(--seal)}
+.mini{min-height:32px;padding:4px 10px;font-size:13px;border-radius:6px;border:1px solid var(--line);background:none;cursor:pointer;justify-self:start}
+.sentence{font-size:19px;line-height:1.45;margin:0 0 14px}
+.sentence b{border-bottom:2px solid var(--seal)}
+aside{align-self:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.summary{order:-1}}
+@media(max-width:520px){.row2{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="wrap">
+<section id="paneCreate" class="grid">
+  <form id="createForm" class="card" novalidate>
+    <h2>Şartlar</h2>
+    <div class="f"><label for="feedSel">Fiyat akışı (Chainlink)</label>
+      <select id="feedSel"></select>
+      <input id="feed" class="mono" placeholder="0x… feed proxy adresi">
+      <span id="feedInfo" class="hint">Cüzdanı bağla, ağa göre hazır akışlar gelsin.</span></div>
+    <div class="f"><label>Yön</label>
+      <div class="seg"><label><input type="radio" name="dir" value="0" checked> Altına iner (≤)</label><label><input type="radio" name="dir" value="1"> Üstüne çıkar (≥)</label></div></div>
+    <div class="row2">
+      <div class="f"><label for="threshold">Eşik fiyat ($)</label><input id="threshold" inputmode="decimal" value="881"></div>
+      <div class="f"><label for="betEnd">Son tarih</label><input id="betEnd" type="datetime-local" value="2028-01-02T23:59"></div>
+    </div>
+    <div class="row2">
+      <div class="f"><label for="betStart">Başlangıç</label><input id="betStart" type="datetime-local"></div>
+      <div class="f"><label for="fundingDeadline">Para yatırma son anı</label><input id="fundingDeadline" type="datetime-local"></div>
+    </div>
+    <h2 style="margin-top:8px">Taraflar</h2>
+    <div class="f"><label for="touchSide">"Görür" diyen</label><input id="touchSide" class="mono" placeholder="0x…"><button type="button" class="mini" data-me="touchSide">Benim adresim</button></div>
+    <div class="f"><label for="noTouchSide">"Görmez" diyen</label><input id="noTouchSide" class="mono" placeholder="0x…"><button type="button" class="mini" data-me="noTouchSide">Benim adresim</button></div>
+    <div class="f"><label for="tokenSel">Yatırılacak token</label>
+      <select id="tokenSel"></select>
+      <input id="token" class="mono" placeholder="0x… ERC-20 adresi">
+      <span id="tokenInfo" class="hint"></span></div>
+    <div class="row2">
+      <div class="f"><label for="touchStake">"Görür" tarafının payı</label><input id="touchStake" inputmode="decimal" value="1000"></div>
+      <div class="f"><label for="noTouchStake">"Görmez" tarafının payı</label><input id="noTouchStake" inputmode="decimal" value="1000"></div>
+    </div>
+    <div class="f"><label for="tipRecipient">Bahşiş adresi (isteğe bağlı)</label><input id="tipRecipient" class="mono" placeholder="Boş bırakılırsa bahşiş kapalı"><span class="hint">Kazanan, parayı çekerken 0 ile %1 arasında bahşiş seçebilir. Zorunlu değil.</span></div>
+    <div class="f"><label for="terms">Şartların açık metni</label><textarea id="terms"></textarea><span class="hint">Kontrata yazılır, sonradan değişmez.</span></div>
+  </form>
+
+  <aside class="summary">
+    <div class="card" style="position:sticky;top:16px">
+      <h2>Özet</h2>
+      <p id="sentence" class="sentence"></p>
+      <div id="createMsg" class="hint" style="margin-bottom:12px"></div>
+      <button id="deployBtn" class="btn seal" style="width:100%" disabled>Kontratı kur</button>
+      <p class="hint" style="margin-top:12px">Kontratı kendi cüzdanınla kurarsın. Kurulduktan sonra iki taraf da "İddiayı aç" sekmesinden payını yatırır.</p>
+    </div>
+  </aside>
+</section>
+
+<style>
+.meter{margin:8px 0 18px}
+.bar{position:relative;height:14px;border-radius:7px;background:var(--line);overflow:hidden}
+.bar>i{position:absolute;inset:0 auto 0 0;background:var(--seal);border-radius:7px}
+.big{font-size:clamp(30px,5vw,44px);font-weight:700;line-height:1.05}
+.kv{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:6px 14px;margin:0}
+.kv dt{color:var(--mute);font-size:14px}.kv dd{margin:0}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600;border:1px solid currentColor}
+.actions{display:grid;gap:10px;margin-top:6px}
+.tips{display:flex;gap:8px;flex-wrap:wrap}
+.tips label{display:flex;gap:6px;align-items:center;min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.tips input[type=radio]{width:auto;min-height:0}
+#log{margin-top:14px;font-size:13px;white-space:pre-wrap}
+</style>
+<section id="paneOpen" class="grid" hidden>
+  <div class="card">
+    <div class="f"><label for="betAddr">İddia kontratının adresi</label>
+      <div style="display:flex;gap:8px"><input id="betAddr" class="mono" placeholder="0x…"><button id="loadBtn" class="btn">Aç</button></div></div>
+    <div id="betView" hidden>
+      <p id="betSentence" class="sentence"></p>
+      <div class="meter">
+        <div class="mute" style="font-size:14px">Şu anki fiyat</div>
+        <div class="big" id="nowPrice">—</div>
+        <div class="bar" aria-hidden="true"><i id="barFill" style="width:0"></i></div>
+        <div class="hint" id="distance"></div>
+      </div>
+      <dl class="kv" id="kv"></dl>
+      <p class="hint" style="margin-top:14px">Şartlar (kontrattaki metin):</p>
+      <p id="betTerms" style="margin:4px 0 0"></p>
+    </div>
+  </div>
+  <aside>
+    <div class="card" style="position:sticky;top:16px">
+      <h2>İşlemler</h2>
+      <div id="actions" class="actions"><p class="mute">Bir iddia kontratı aç.</p></div>
+      <div id="log" class="mono mute"></div>
+    </div>
+  </aside>
+</section>
+</main>
+
+<script src="ethers.umd.min.js"></script>
+<script src="contract.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const E = window.ethers;
+const ZERO = "0x0000000000000000000000000000000000000000";
+const STATES = ["Para bekleniyor", "Aktif", "Sonuçlandı", "İptal"];
+const GRACE = 7 * 86400;
+
+// Presets — her zaman kurulumdan önce zincir üstünden okunup doğrulanır (description/decimals).
+const NETS = {
+  1:        { name: "Ethereum", exp: "https://etherscan.io", feeds: { "ETH / USD": "0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419", "BTC / USD": "0xF4030086522a5bEEa4988F8cA5B36dbC97BeE88c" }, tokens: { USDC: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48" } },
+  8453:     { name: "Base", exp: "https://basescan.org", feeds: { "ETH / USD": "0x71041dddad3595F9CEd3DcCFBe3D1F4b0a16Bb70" }, tokens: { USDC: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" } },
+  42161:    { name: "Arbitrum", exp: "https://arbiscan.io", feeds: { "ETH / USD": "0x639Fe6ab55C921f74e7fac1ee960C0B6293ba612" }, tokens: { USDC: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831" } },
+  11155111: { name: "Sepolia (test)", exp: "https://sepolia.etherscan.io", feeds: { "ETH / USD": "0x694AA1769357215DE4FAC081bf1f309aDC325306", "BTC / USD": "0x1b44F3514812d835EB1BDB0acB33d3fA3351Ee43" }, tokens: { "USDC (test)": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238" } },
+  84532:    { name: "Base Sepolia (test)", exp: "https://sepolia.basescan.org", feeds: { "ETH / USD": "0x4aDC67696bA383F43DD60A9e78F2C97Fbbfc6cb1" }, tokens: { "USDC (test)": "0x036CbD53842c5426634e7929541eC2318f3dCF7e" } },
+  31337:    { name: "Yerel (Hardhat)", exp: "", feeds: {}, tokens: {} },
+};
+
+const FEED_ABI = ["function decimals() view returns (uint8)", "function description() view returns (string)",
+  "function latestRoundData() view returns (uint80,int256,uint256,uint256,uint80)",
+  "function getRoundData(uint80) view returns (uint80,int256,uint256,uint256,uint80)",
+  "function phaseAggregators(uint16) view returns (address)"];
+const ERC20_ABI = ["function decimals() view returns (uint8)", "function symbol() view returns (string)",
+  "function balanceOf(address) view returns (uint256)", "function allowance(address,address) view returns (uint256)",
+  "function approve(address,uint256) returns (bool)"];
+
+let provider, signer, me, chainId, net;
+let feedMeta = null, tokenMeta = null;
+let bet = null, betData = null, foundRound = null;
+
+const short = (a) => a ? a.slice(0, 6) + "…" + a.slice(-4) : "";
+const fmtDate = (t) => new Date(Number(t) * 1000).toLocaleString("tr-TR", { dateStyle: "medium", timeStyle: "short" });
+const fmtUsd = (v, d) => "$" + Number(E.formatUnits(v, d)).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
+const toLocalInput = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+const unix = (v) => Math.floor(new Date(v).getTime() / 1000);
+const isAddr = (a) => E.isAddress(a || "");
+const el = (tag, props = {}, kids = []) => { const n = document.createElement(tag); Object.assign(n, props); kids.forEach((k) => n.append(k)); return n; };
+const log = (msg) => { $("log").textContent = msg; };
+const errMsg = (e) => e?.revert?.name || e?.shortMessage || e?.reason || e?.message || String(e);
+
+// ---------------------------------------------------------------- tabs
+function showTab(which) {
+  $("tabCreate").setAttribute("aria-selected", which === "create");
+  $("tabOpen").setAttribute("aria-selected", which === "open");
+  $("paneCreate").hidden = which !== "create";
+  $("paneOpen").hidden = which !== "open";
+}
+$("tabCreate").onclick = () => showTab("create");
+$("tabOpen").onclick = () => showTab("open");
+
+// ---------------------------------------------------------------- wallet
+async function connect() {
+  if (!window.ethereum) { $("netName").textContent = "Cüzdan bulunamadı (MetaMask kur)"; return; }
+  provider = new E.BrowserProvider(window.ethereum);
+  await provider.send("eth_requestAccounts", []);
+  signer = await provider.getSigner();
+  me = await signer.getAddress();
+  chainId = Number((await provider.getNetwork()).chainId);
+  net = NETS[chainId] || { name: "Ağ " + chainId, exp: "", feeds: {}, tokens: {} };
+  $("netName").textContent = net.name + " · " + short(me);
+  $("netDot").classList.add("on");
+  $("connectBtn").textContent = "Bağlı";
+  fillPresets();
+  if (bet) loadBet();
+}
+$("connectBtn").onclick = () => connect().catch((e) => log(errMsg(e)));
+if (window.ethereum) {
+  window.ethereum.on?.("chainChanged", () => location.reload());
+  window.ethereum.on?.("accountsChanged", () => connect());
+}
+
+function fillSelect(sel, map, input) {
+  sel.replaceChildren(...Object.entries(map).map(([k, v]) => el("option", { value: v, textContent: k + " — " + short(v) })),
+    el("option", { value: "", textContent: "Özel adres gir" }));
+  input.value = sel.value;
+  sel.onchange = () => { input.value = sel.value; input.dispatchEvent(new Event("change")); };
+}
+function fillPresets() {
+  fillSelect($("feedSel"), net.feeds, $("feed"));
+  fillSelect($("tokenSel"), net.tokens, $("token"));
+  checkFeed(); checkToken();
+}
+
+// ---------------------------------------------------------------- create form
+const now = new Date();
+$("betStart").value = toLocalInput(now);
+$("fundingDeadline").value = toLocalInput(new Date(now.getTime() + 7 * 86400000));
+document.querySelectorAll("[data-me]").forEach((b) => b.onclick = () => { if (me) { $(b.dataset.me).value = me; update(); } });
+
+async function checkFeed() {
+  feedMeta = null;
+  const a = $("feed").value.trim();
+  if (!provider || !isAddr(a)) { $("feedInfo").textContent = a ? "Geçersiz adres" : "Akış seç ya da adres gir"; $("feedInfo").className = "hint" + (a ? " bad" : ""); return update(); }
+  try {
+    const f = new E.Contract(a, FEED_ABI, provider);
+    const [desc, dec, lr] = await Promise.all([f.description(), f.decimals(), f.latestRoundData()]);
+    feedMeta = { desc, dec: Number(dec), price: lr[1] };
+    $("feedInfo").textContent = `✓ ${desc} · şu an ${fmtUsd(lr[1], dec)} · ${dec} ondalık`;
+    $("feedInfo").className = "hint ok";
+  } catch { $("feedInfo").textContent = "Bu adres bir Chainlink fiyat akışı gibi görünmüyor."; $("feedInfo").className = "hint bad"; }
+  update();
+}
+async function checkToken() {
+  tokenMeta = null;
+  const a = $("token").value.trim();
+  if (!provider || !isAddr(a)) { $("tokenInfo").textContent = a ? "Geçersiz adres" : ""; return update(); }
+  try {
+    const t = new E.Contract(a, ERC20_ABI, provider);
+    const [sym, dec, bal] = await Promise.all([t.symbol().catch(() => "token"), t.decimals(), t.balanceOf(me)]);
+    tokenMeta = { sym, dec: Number(dec) };
+    $("tokenInfo").textContent = `✓ ${sym} · bakiyen ${E.formatUnits(bal, dec)}`;
+    $("tokenInfo").className = "hint ok";
+  } catch { $("tokenInfo").textContent = "ERC-20 okunamadı."; $("tokenInfo").className = "hint bad"; }
+  update();
+}
+$("feed").addEventListener("change", checkFeed);
+$("token").addEventListener("change", checkToken);
+
+let termsTouched = false;
+$("terms").addEventListener("input", () => termsTouched = true);
+
+function readForm() {
+  const dir = Number(document.querySelector("input[name=dir]:checked").value);
+  return {
+    dir, thr: $("threshold").value.trim().replace(",", "."),
+    start: $("betStart").value, end: $("betEnd").value, fund: $("fundingDeadline").value,
+    a: $("touchSide").value.trim(), b: $("noTouchSide").value.trim(),
+    sa: $("touchStake").value.trim().replace(",", "."), sb: $("noTouchStake").value.trim().replace(",", "."),
+    tip: $("tipRecipient").value.trim(),
+  };
+}
+function update() {
+  const f = readForm();
+  const asset = feedMeta?.desc || "Fiyat";
+  const op = f.dir === 0 ? "≤" : "≥";
+  const sym = tokenMeta?.sym || "token";
+  const s = $("sentence"); s.replaceChildren();
+  s.append(`${asset}, ${f.start ? new Date(f.start).toLocaleDateString("tr-TR") : "?"} – ${f.end ? new Date(f.end).toLocaleDateString("tr-TR") : "?"} arasında `,
+    el("b", { textContent: `${op} ${f.thr || "?"}` }), " olursa ",
+    el("span", { className: "mono", textContent: short(f.a) || "A" }), ` havuzu (${(Number(f.sa) || 0) + (Number(f.sb) || 0)} ${sym}) alır; olmazsa `,
+    el("span", { className: "mono", textContent: short(f.b) || "B" }), " alır.");
+  if (!termsTouched) {
+    $("terms").value = `${asset} Chainlink akışı ${f.start || "?"} ile ${f.end || "?"} (yerel saat) arasında ${op} ${f.thr} değerini yayınlarsa "görür" tarafı kazanır. Borsalardaki anlık iğneler sayılmaz.`;
+  }
+  const problems = [];
+  if (!provider) problems.push("Cüzdanı bağla");
+  if (!feedMeta) problems.push("Geçerli bir fiyat akışı seç");
+  if (!tokenMeta) problems.push("Geçerli bir token seç");
+  if (!(Number(f.thr) > 0)) problems.push("Eşik fiyat gir");
+  if (!isAddr(f.a) || !isAddr(f.b) || f.a.toLowerCase() === f.b.toLowerCase()) problems.push("İki farklı taraf adresi gir");
+  if (!(Number(f.sa) > 0) || !(Number(f.sb) > 0)) problems.push("Payları gir");
+  if (f.tip && !isAddr(f.tip)) problems.push("Bahşiş adresi geçersiz");
+  const t0 = unix(f.start), t1 = unix(f.end), tf = unix(f.fund);
+  if (!(t0 < t1)) problems.push("Son tarih başlangıçtan sonra olmalı");
+  if (!(tf <= t1) || tf <= Date.now() / 1000) problems.push("Para yatırma son anı ileride ve son tarihten önce olmalı");
+  $("createMsg").textContent = problems.join(" · ");
+  $("createMsg").className = "hint" + (problems.length ? " bad" : " ok");
+  $("deployBtn").disabled = problems.length > 0;
+  if (!problems.length) $("createMsg").textContent = "Hazır.";
+}
+$("createForm").addEventListener("input", update);
+$("createForm").addEventListener("submit", (e) => e.preventDefault());
+
+$("deployBtn").onclick = async () => {
+  const f = readForm();
+  const p = {
+    token: $("token").value.trim(), feed: $("feed").value.trim(), direction: f.dir,
+    threshold: E.parseUnits(f.thr, feedMeta.dec),
+    touchSide: E.getAddress(f.a), noTouchSide: E.getAddress(f.b),
+    touchStake: E.parseUnits(f.sa, tokenMeta.dec), noTouchStake: E.parseUnits(f.sb, tokenMeta.dec),
+    fundingDeadline: unix(f.fund), betStart: unix(f.start), betEnd: unix(f.end),
+    tipRecipient: f.tip ? E.getAddress(f.tip) : ZERO, terms: $("terms").value.trim(),
+  };
+  $("deployBtn").disabled = true;
+  $("createMsg").textContent = "Cüzdanda onay bekleniyor…";
+  try {
+    const c = await new E.ContractFactory(PTB.abi, PTB.bytecode, signer).deploy(p);
+    $("createMsg").textContent = "Kuruluyor… " + c.deploymentTransaction().hash;
+    await c.waitForDeployment();
+    const addr = await c.getAddress();
+    $("createMsg").textContent = "Kuruldu: " + addr;
+    $("betAddr").value = addr;
+    history.replaceState(null, "", "?bet=" + addr);
+    showTab("open");
+    loadBet();
+  } catch (e) { $("createMsg").textContent = "Hata: " + errMsg(e); $("createMsg").className = "hint bad"; }
+  finally { $("deployBtn").disabled = false; }
+};
+
+// ---------------------------------------------------------------- open bet
+$("loadBtn").onclick = () => loadBet();
+async function loadBet() {
+  const a = $("betAddr").value.trim();
+  if (!provider) { log("Önce cüzdanı bağla."); return; }
+  if (!isAddr(a)) { log("Geçersiz adres."); return; }
+  if (!bet || bet.target.toLowerCase() !== a.toLowerCase()) foundRound = null;
+  bet = new E.Contract(a, PTB.abi, signer);
+  try {
+    const keys = ["token", "feed", "direction", "threshold", "touchSide", "noTouchSide", "touchStake", "noTouchStake",
+      "fundingDeadline", "betStart", "betEnd", "tipRecipient", "terms", "state", "winner", "claimed"];
+    const vals = await Promise.all(keys.map((k) => bet[k]()));
+    const d = Object.fromEntries(keys.map((k, i) => [k, vals[i]]));
+    [d.fundedA, d.fundedB, d.cancelA, d.cancelB] = await Promise.all([bet.funded(d.touchSide), bet.funded(d.noTouchSide), bet.cancelVote(d.touchSide), bet.cancelVote(d.noTouchSide)]);
+    const feed = new E.Contract(d.feed, FEED_ABI, provider);
+    const tok = new E.Contract(d.token, ERC20_ABI, provider);
+    const [fdesc, fdec, lr, tsym, tdec, block] = await Promise.all([feed.description(), feed.decimals(), feed.latestRoundData(), tok.symbol().catch(() => "token"), tok.decimals(), provider.getBlock("latest")]);
+    Object.assign(d, { fdesc, fdec: Number(fdec), price: lr[1], tsym, tdec: Number(tdec), chainNow: block.timestamp });
+    betData = d;
+    history.replaceState(null, "", "?bet=" + a);
+    renderBet();
+    log("");
+  } catch (e) { log("Kontrat okunamadı: " + errMsg(e)); }
+}
+
+function renderBet() {
+  const d = betData;
+  $("betView").hidden = false;
+  const op = Number(d.direction) === 0 ? "≤" : "≥";
+  const s = $("betSentence"); s.replaceChildren(
+    `${d.fdesc}, ${fmtDate(d.betStart)} – ${fmtDate(d.betEnd)} arasında `, el("b", { textContent: `${op} ${fmtUsd(d.threshold, d.fdec)}` }),
+    " olursa ", el("span", { className: "mono", textContent: short(d.touchSide) }), " kazanır; olmazsa ",
+    el("span", { className: "mono", textContent: short(d.noTouchSide) }), " kazanır.");
+
+  $("nowPrice").textContent = fmtUsd(d.price, d.fdec);
+  const p = Number(E.formatUnits(d.price, d.fdec)), t = Number(E.formatUnits(d.threshold, d.fdec));
+  const gap = (t - p) / p * 100;
+  const crossed = Number(d.direction) === 0 ? p <= t : p >= t;
+  $("distance").textContent = crossed ? "Şu anki fiyat eşiği geçmiş durumda." : `Eşiğe uzaklık: %${Math.abs(gap).toFixed(1)} ${gap < 0 ? "düşüş" : "yükseliş"} gerekiyor.`;
+  $("barFill").style.width = Math.max(2, Math.min(100, Number(d.direction) === 0 ? (t / p) * 100 : (p / t) * 100)) + "%";
+
+  const pot = d.touchStake + d.noTouchStake;
+  const rows = [
+    ["Durum", STATES[Number(d.state)]],
+    ["Görür", `${short(d.touchSide)} · ${E.formatUnits(d.touchStake, d.tdec)} ${d.tsym} · ${d.fundedA ? "yatırdı" : "yatırmadı"}`],
+    ["Görmez", `${short(d.noTouchSide)} · ${E.formatUnits(d.noTouchStake, d.tdec)} ${d.tsym} · ${d.fundedB ? "yatırdı" : "yatırmadı"}`],
+    ["Havuz", `${E.formatUnits(pot, d.tdec)} ${d.tsym}`],
+    ["Yatırma son anı", fmtDate(d.fundingDeadline)],
+    ["Süre", `${fmtDate(d.betStart)} → ${fmtDate(d.betEnd)}`],
+    ["Kanıt ek süresi", "→ " + fmtDate(Number(d.betEnd) + GRACE)],
+    ["Bahşiş adresi", d.tipRecipient === ZERO ? "yok (kapalı)" : short(d.tipRecipient)],
+  ];
+  if (d.winner !== ZERO) rows.push(["Kazanan", short(d.winner) + (d.claimed ? " · çekildi" : " · çekilmedi")]);
+  $("kv").replaceChildren(...rows.flatMap(([k, v]) => [el("dt", { textContent: k }), el("dd", { textContent: v })]));
+  $("betTerms").textContent = d.terms || "—";
+  renderActions();
+}
+
+function actionBtn(label, fn, cls = "btn") {
+  const b = el("button", { className: cls, textContent: label });
+  b.onclick = async () => {
+    b.disabled = true;
+    try { await fn(); await loadBet(); } catch (e) { log("Hata: " + errMsg(e)); } finally { b.disabled = false; }
+  };
+  return b;
+}
+async function sendTx(label, txPromise) {
+  log(label + ": cüzdanda onay bekleniyor…");
+  const tx = await txPromise;
+  log(label + ": gönderildi " + tx.hash);
+  await tx.wait();
+  log(label + ": onaylandı.");
+}
+
+function renderActions() {
+  const d = betData, box = $("actions");
+  box.replaceChildren();
+  const isA = me && me.toLowerCase() === d.touchSide.toLowerCase();
+  const isB = me && me.toLowerCase() === d.noTouchSide.toLowerCase();
+  const state = Number(d.state), t = Number(d.chainNow);
+  const add = (n) => box.append(n);
+
+  if (state === 0) {
+    const myFunded = isA ? d.fundedA : d.fundedB;
+    if ((isA || isB) && !myFunded && t <= Number(d.fundingDeadline)) {
+      add(actionBtn("Payımı yatır", async () => {
+        const amt = isA ? d.touchStake : d.noTouchStake;
+        const tok = new E.Contract(d.token, ERC20_ABI, signer);
+        if ((await tok.allowance(me, bet.target)) < amt) await sendTx("Onay (approve)", tok.approve(bet.target, amt));
+        await sendTx("Yatırma", bet.fund());
+      }, "btn seal"));
+    }
+    if ((isA || isB) && myFunded && t > Number(d.fundingDeadline)) add(actionBtn("Paramı geri al", () => sendTx("İade", bet.refund()), "btn ghost"));
+    if (!isA && !isB) add(el("p", { className: "mute", textContent: "Bu cüzdan iddianın tarafı değil; sadece izleyebilir." }));
+  }
+
+  if (state === 1) {
+    const scanBtn = actionBtn("Dokunuşu ara (Chainlink geçmişi)", scanTouch, "btn ghost");
+    add(scanBtn);
+    if (foundRound) {
+      add(el("p", { className: "hint ok", textContent: `Bulundu: ${fmtUsd(foundRound.answer, d.fdec)} · ${fmtDate(foundRound.updatedAt)} · round ${foundRound.roundId}` }));
+      add(actionBtn("Dokunuşu kanıtla ve sonuçlandır", () => sendTx("Sonuçlandırma", bet.settleTouch(foundRound.roundId)), "btn seal"));
+    }
+    if (t > Number(d.betEnd) + GRACE) add(actionBtn("Süre doldu: \"görmez\" tarafı kazandı olarak sonuçlandır", () => sendTx("Sonuçlandırma", bet.settleNoTouch())));
+    if (isA || isB) {
+      const voted = isA ? d.cancelA : d.cancelB;
+      add(actionBtn(voted ? "İptal oyun verildi (karşı taraf bekleniyor)" : "Karşılıklı iptal oyu ver", () => sendTx("İptal oyu", bet.voteCancel()), "btn ghost"));
+      if (voted) box.lastChild.disabled = true;
+    }
+  }
+
+  if (state === 2) {
+    if (d.claimed) add(el("p", { className: "mute", textContent: "Havuz çekildi. İddia kapandı." }));
+    else if (me && me.toLowerCase() === d.winner.toLowerCase()) {
+      const tipBox = el("div", { className: "tips" });
+      const opts = d.tipRecipient === ZERO ? [["0", "Bahşiş kapalı"]] : [["0", "Bahşiş yok"], ["10", "%0,1 (önerilen)"], ["50", "%0,5"], ["100", "%1"]];
+      opts.forEach(([v, l], i) => tipBox.append(el("label", {}, [el("input", { type: "radio", name: "tip", value: v, checked: i === 0 }), l])));
+      add(el("p", { className: "hint", textContent: "Bahşiş tamamen isteğe bağlı." }));
+      add(tipBox);
+      add(actionBtn("Havuzu çek", () => sendTx("Çekme", bet.claim(BigInt(document.querySelector("input[name=tip]:checked").value))), "btn seal"));
+    } else add(el("p", { className: "mute", textContent: "Kazanan: " + d.winner + ". Havuzu sadece kazanan çekebilir." }));
+  }
+  if (state === 3) add(el("p", { className: "mute", textContent: "İddia iptal edildi; paralar iade edildi." }));
+}
+
+// Chainlink proxy geçmişini geriye doğru tarar.
+async function scanTouch() {
+  const d = betData, feed = new E.Contract(d.feed, FEED_ABI, provider);
+  const crosses = (a) => Number(d.direction) === 0 ? a <= d.threshold : a >= d.threshold;
+  const MASK = (1n << 64n) - 1n;
+  const latest = await feed.latestRoundData();
+  let phase = latest[0] >> 64n, agg = latest[0] & MASK, scanned = 0;
+  foundRound = null;
+  while (true) {
+    while (agg > 0n) {
+      const ids = [];
+      for (let i = 0n; i < 40n && agg - i > 0n; i++) ids.push((phase << 64n) | (agg - i));
+      const rows = await Promise.all(ids.map((id) => feed.getRoundData(id).catch(() => null)));
+      let reachedStart = false;
+      for (const r of rows) {
+        if (!r || r[3] === 0n) continue;
+        if (r[3] < d.betStart) { reachedStart = true; continue; }
+        if (r[3] > d.betEnd) continue;
+        if (r[1] > 0n && crosses(r[1])) { foundRound = { roundId: r[0], answer: r[1], updatedAt: r[3] }; log("Dokunuş bulundu."); return; }
+      }
+      scanned += ids.length; log(`${scanned} round tarandı…`);
+      if (reachedStart) { log(`${scanned} round tarandı: süre içinde dokunuş yok (henüz).`); return; }
+      agg -= BigInt(ids.length);
+    }
+    if (phase <= 1n) { log("Tarama bitti: dokunuş yok."); return; }
+    phase -= 1n;
+    try { agg = BigInt(await new E.Contract(await feed.phaseAggregators(Number(phase)), ["function latestRound() view returns (uint256)"], provider).latestRound()); }
+    catch { log("Önceki faz okunamadı; tarama bitti."); return; }
+  }
+}
+
+// ---------------------------------------------------------------- boot
+const qp = new URLSearchParams(location.search).get("bet");
+if (qp) { $("betAddr").value = qp; showTab("open"); }
+update();
+if (window.ethereum) {
+  window.ethereum.request({ method: "eth_accounts" }).then((acc) => { if (acc.length) connect().then(() => qp && loadBet()); }).catch(() => {});
+}
+}
+</script>
+</body>
+</html>
